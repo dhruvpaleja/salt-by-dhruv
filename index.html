@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run inspector for Salt · concept by Dhruv Paleja</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="A working run inspector for a governed pipeline: streaming steps, retries, readable failures, run-as-user approval and a full run record.">
+<meta property="og:title" content="One question, one run, the whole record">
+<meta property="og:image" content="https://dhruvpaleja.github.io/salt-by-dhruv/og.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#09090b;--p1:#111113;--p2:#141417;--p3:#1a1a20;--ln:#26262e;--ln2:#30303b;--tx:#e2e2e6;--mu:#8a8a96;--mu2:#7b7b85;--ac:#5fbeb6;--warn:#e7b25c;--bad:#e46a6a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:1240px;margin:0 auto;padding:0 24px}
+.mono{font-family:'IBM Plex Mono',monospace}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 0;color:var(--mu);font-size:13px}
+header b{color:var(--tx);font-weight:600}
+.hero{padding:40px 0 30px}
+h1{font-family:'Kaisei Decol',serif;font-weight:400;font-size:clamp(40px,6vw,76px);line-height:1.02;margin:0 0 18px;letter-spacing:-.5px}
+h1 em{font-style:normal;color:var(--ac)}
+.sub{font-size:18px;color:#b9b9c2;max-width:780px;line-height:1.5;margin:0}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px}
+@media(max-width:820px){.ba{grid-template-columns:1fr}}
+.ba div{border:1px solid var(--ln);border-radius:16px;padding:18px 20px;background:var(--p1)}
+.ba small{display:block;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mu);margin-bottom:8px}
+.ba b{font-size:22px;font-weight:600}.ba .bad b{color:var(--bad)}.ba .good b{color:var(--ac)}
+.ba p{margin:6px 0 0;color:#a5a5b0;font-size:14px;line-height:1.45}
+.app{border:1px solid var(--ln2);border-radius:22px;background:var(--p1);margin:34px 0 10px;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--ln);background:var(--p2)}
+.bar .t{font-weight:600}.bar .t span{color:var(--mu);font-weight:400}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mu)}
+.seg{display:inline-flex;border:1px solid var(--ln2);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;color:var(--mu);border:0;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--p3);color:var(--tx)}
+.run{background:var(--ac);color:#061413;border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.run:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:300px 1fr 360px;min-height:520px}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}}
+.col{padding:18px;border-right:1px solid var(--ln)}.col:last-child{border-right:0}
+.lab{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mu);margin:0 0 12px}
+.msg{background:var(--p3);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.45}
+.who{font-size:12px;color:var(--mu);margin:0 0 6px}
+.file{display:flex;gap:10px;align-items:center;border:1px solid var(--ln2);border-radius:10px;padding:9px 11px;margin-top:10px;font-size:12px}
+.file i{width:26px;height:30px;border-radius:4px;background:#1f3b39;display:block;flex:none}
+.file a{color:var(--ac)}
+.ans{margin-top:16px;border:1px solid var(--ln2);border-radius:14px;padding:14px;font-size:13px;line-height:1.5;display:none}
+.ans .k{color:var(--mu)}.ans p{margin:0 0 6px}
+.ans .st{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln);font-size:14px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--ln)}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--ln2);margin-top:2px}
+li.run1 .dot{border-color:var(--ac);border-top-color:transparent;animation:sp .8s linear infinite}
+li.ok .dot{background:var(--ac);border-color:var(--ac)}
+li.fail .dot{background:var(--bad);border-color:var(--bad)}
+li.wait .dot{background:transparent;border-color:var(--warn)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sn{font-size:14px;font-weight:600}.sd{font-size:12.5px;color:var(--mu);margin-top:3px;line-height:1.45}
+.sd .e{color:var(--bad)}.sd .r{color:var(--warn)}
+.tm{font-size:12px;color:var(--mu2)}
+.approve{margin-top:10px;display:none;gap:10px;align-items:center;font-size:12.5px;color:var(--mu)}
+.approve button{background:transparent;border:1px solid var(--warn);color:var(--warn);border-radius:9px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer}
+.approve button:disabled{border-color:var(--ln2);color:var(--mu2);cursor:not-allowed}
+.rec dl{display:grid;grid-template-columns:118px 1fr;gap:7px 10px;margin:0;font-size:12.5px}
+.rec dt{color:var(--mu)}.rec dd{margin:0;word-break:break-all}
+.hidden{color:var(--mu2);font-style:italic}
+.log{margin-top:14px;background:#0b0b0e;border:1px solid var(--ln);border-radius:12px;padding:10px;height:190px;overflow:auto;font-size:11.5px;line-height:1.55;color:#b6b6c0}
+.log .ev{color:var(--ac)}
+.dl{display:inline-block;margin-top:10px;color:var(--ac);font-size:13px;cursor:pointer;background:none;border:0;padding:0;font-family:inherit}
+.chart{border-top:1px solid var(--ln);padding:16px 18px 18px}
+svg text{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:var(--mu)}
+section{padding:60px 0;border-top:1px solid var(--ln)}
+h2{font-family:'Kaisei Decol',serif;font-weight:400;font-size:40px;line-height:1.1;margin:0 0 12px}
+.lead{color:#a5a5b0;font-size:16px;line-height:1.55;max-width:760px;margin:0 0 24px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+pre{background:#0b0b0e;border:1px solid var(--ln);border-radius:16px;padding:18px;overflow:auto;font-size:12.5px;line-height:1.6;margin:0;color:#c9c9d2}
+pre .c{color:#6d6d78}pre .s{color:var(--ac)}
+.pts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}@media(max-width:900px){.pts{grid-template-columns:1fr}}
+.pts div{border:1px solid var(--ln);border-radius:16px;padding:18px;background:var(--p1)}
+.pts b{display:block;margin-bottom:6px}.pts p{margin:0;color:#a5a5b0;font-size:14px;line-height:1.5}
+.cta{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;border:1px solid var(--ln2);border-radius:20px;padding:26px;background:var(--p2)}
+.cta p{margin:0;font-size:17px;line-height:1.5;max-width:760px}
+.btn{background:var(--ac);color:#061413;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px}
+footer{padding:26px 0 46px;color:var(--mu);font-size:12.5px;line-height:1.6}footer a{color:var(--tx)}
+</style></head><body>
+<div class="w">
+<header><span><b>Run inspector</b> · concept for Salt AI</span><span>by Dhruv Paleja</span></header>
+
+<div class="hero">
+ <h1>One question, one run,<br><em>the whole record.</em></h1>
+ <p class="sub">Your engineering post says the hard part is making a distributed AI run understandable: what ran, what changed, what failed, why, and what to do next. So I built a working version for the charge pump example on your homepage. It streams each step, retries a bad read, fails in plain words, stops at an approval gate for the right person, and keeps the record.</p>
+ <div class="ba" id="ba">
+  <div class="bad"><small>Raw vibration alarm</small><b id="baNaive">Fires at …</b><p>Trips when flow is raised, not when the machine changes. The shift lead gets a false call.</p></div>
+  <div class="good"><small>Rate model + drift test, computed below</small><b id="baTrip">Trips at …</b><p>Holds through the flow change, then trips on the bearing. Same numbers in the browser and in Python.</p></div>
+ </div>
+</div>
+
+<div class="app">
+ <div class="bar">
+  <div class="t">charge-pump-check <span class="mono">v3</span> <span>· P-201A</span></div>
+  <div class="ctl">
+   Run as <span class="seg" id="role"><button data-v="lead" class="on">Shift lead</button><button data-v="eng">Process engineer</button></span>
+   Scenario <span class="seg" id="scn"><button data-v="clean" class="on">Clean export</button><button data-v="retry">Historian timeout</button><button data-v="gap">Export with a gap</button></span>
+   <button class="run" id="go">Run pipeline</button>
+  </div>
+ </div>
+ <div class="grid">
+  <div class="col">
+   <p class="lab">Chat</p>
+   <p class="who">Shift lead · 06:02</p>
+   <div class="msg">Charge pump looks noisy. Worn bearing, or just a different flow rate?</div>
+   <div class="file"><i></i><div><b class="mono">p201a.csv</b><br><span style="color:var(--mu)">04:00 to 06:00 · 121 rows · <a href="p201a.csv">open</a></span></div></div>
+   <div class="ans" id="ans"></div>
+  </div>
+  <div class="col">
+   <p class="lab">Run <span class="mono" id="runId">not started</span></p>
+   <ul class="steps" id="steps"></ul>
+   <div class="approve" id="appr"><button id="apprBtn">Approve and release work order</button><span id="apprWhy"></span></div>
+  </div>
+  <div class="col rec">
+   <p class="lab">Run record</p>
+   <dl id="rec"><dt>Status</dt><dd>Press Run pipeline</dd></dl>
+   <div class="log mono" id="log"></div>
+   <button class="dl" id="dl" style="display:none">Download run record (JSON)</button>
+  </div>
+ </div>
+ <div class="chart"><p class="lab">What the method saw</p><svg id="ch" viewBox="0 0 1200 330" width="100%"></svg></div>
+</div>
+<p style="color:var(--mu);font-size:12.5px;margin:6px 0 0">The data is synthetic, generated for this demo (gen.py in the repo). The timeout and the gap are scenarios you can switch on, not real incidents.</p>
+
+<section>
+ <h2>The contract the Agent calls</h2>
+ <p class="lead">The pipeline is a tool with typed inputs, structured outputs and a fixed set of events. The chat, the canvas, a CMMS or a Slack bot all call the same thing and get the same record back.</p>
+ <div class="two">
+<pre><span class="c">// pipeline-as-tool: charge-pump-check@3</span>
+{
+  "inputs": {
+    "export":   { "type": "file/csv", "columns": ["time","tag","flow_m3h","vib_mm_s"] },
+    "baseline": { "type": "time_range", "default": "04:00-04:59", "min_rows": 20 }
+  },
+  "outputs": {
+    "status":     { "enum": ["normal","elevated"] },
+    "trip_time":  { "type": "time", "nullable": true },
+    "z_max":      { "type": "number" },
+    "work_order": { "type": "draft", "requires": "approve:work_order" }
+  },
+  "events": ["step.started","step.retry","step.failed",
+             "step.done","approval.requested","approval.granted"],
+  "retry":  { "on": ["historian.timeout"], "max": 3, "backoff_s": [2,4,8] },
+  "audit":  ["inputs_sha256","method_version","run_as","approver"]
+}</pre>
+<pre><span class="c"># method.py: the same math the page runs, pure Python</span>
+def run(rows, baseline_until=<span class="s">'04:59'</span>, k=0.5, h=5.0):
+    base = [r for r in rows if r[<span class="s">'time'</span>] &lt;= baseline_until]
+    if len(base) &lt; 20:
+        raise ValueError(f<span class="s">'baseline window has {len(base)} rows, needs 20+'</span>)
+    <span class="c"># 1. vibration ~ a + b*flow on the baseline (OLS)</span>
+    <span class="c"># 2. residual z against the baseline spread</span>
+    <span class="c"># 3. one-sided CUSUM on z: S = max(0, S + z - k), trip when S &gt; h</span>
+    ...
+
+$ python method.py p201a.csv
+{ <span class="s">"trip_time"</span>: "05:22", <span class="s">"z_max"</span>: 17.51, <span class="s">"status"</span>: "elevated" }
+<span class="c"># the browser run below the fold prints the same numbers</span></pre>
+ </div>
+</section>
+
+<section>
+ <h2>What I paid attention to</h2>
+ <div class="pts">
+  <div><b>Failures a shift lead can act on</b><p>A gap in the export doesn't throw a stack trace. It says which minutes are missing, why the method needs them, and the next step: re-export or narrow the window.</p></div>
+  <div><b>Run-as-user, visible</b><p>The shift lead sees the advisory and the draft work order but can't release it, and the cost centre stays hidden. Switch to process engineer and the approval lands in the audit log.</p></div>
+  <div><b>One method, two runtimes</b><p>method.py and method.js share the math and agree to the second decimal. I built this with Claude Code and checked every number against the Python run myself.</p></div>
+ </div>
+</section>
+
+<section style="border-bottom:0">
+ <div class="cta"><p>I'm Dhruv, a fullstack engineer (TypeScript, React, Node/NestJS, Python) who builds with Claude Code and MCP every day. For Soul Yatri I built a NestJS backend with 157 Prisma models, WhatsApp Business API and an MCP server, all with coding agents. I applied for Sr. Fullstack Platform Engineer today. Remote, US hours are fine, can start now.</p><a class="btn" href="https://dhruvpaleja.vercel.app">See my work</a></div>
+</section>
+<footer>Unsolicited concept by <a href="https://dhruvpaleja.vercel.app">Dhruv Paleja</a>, not affiliated with Salt AI. The charge pump scenario follows the example on salt.ai; all data here is synthetic and the method is my own simple version, not Salt's. Code: <a href="https://github.com/dhruvpaleja/salt-by-dhruv">github.com/dhruvpaleja/salt-by-dhruv</a>.</footer>
+</div>
+
+<script src="method.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let ROLE = 'lead', SCN = 'clean', RES = null, REC = null, ROWS = null, CSV = '';
+const STEPS = [
+ ['read', 'Read historian export'], ['validate', 'Validate input'], ['fit', 'Fit rate model'],
+ ['drift', 'Residuals + drift test'], ['advise', 'Write advisory'], ['wo', 'Draft work order']];
+function seg(id, cb) { document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+  document.querySelectorAll(`#${id} button`).forEach(x => x.classList.remove('on')); b.classList.add('on'); cb(b.dataset.v); }); }
+seg('role', v => { ROLE = v; renderApproval(); renderRecord(); });
+seg('scn', v => { SCN = v; });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const now = () => new Date().toISOString().slice(11, 23);
+function log(ev, data) { const line = { t: now(), ev, ...data }; REC.events.push(line);
+  const d = document.createElement('div'); d.innerHTML = `<span class="ev">${ev}</span> ${JSON.stringify(data)}`; $('#log').appendChild(d); $('#log').scrollTop = 1e6; }
+function setStep(i, cls, detail, tm) { const li = $('#steps').children[i]; li.className = cls;
+  if (detail !== undefined) li.querySelector('.sd').innerHTML = detail; if (tm !== undefined) li.querySelector('.tm').textContent = tm; }
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const f2 = x => (x >= 0 ? '+' : '') + x.toFixed(1);
+
+async function go() {
+  $('#go').disabled = true; $('#log').innerHTML = ''; $('#ans').style.display = 'none'; $('#appr').style.display = 'none'; $('#dl').style.display = 'none';
+  $('#steps').innerHTML = STEPS.map(s => `<li><div class="dot"></div><div><div class="sn">${s[1]}</div><div class="sd">queued</div></div><div class="tm mono"></div></li>`).join('');
+  const id = 'run_' + Math.random().toString(36).slice(2, 8);
+  REC = { run_id: id, pipeline: 'charge-pump-check', method_version: 3, published_by: 'process engineering', run_as: ROLE === 'lead' ? 'shift lead' : 'process engineer',
+          scenario: SCN, started: new Date().toISOString(), events: [], approval: null };
+  $('#runId').textContent = id; renderRecord('running');
+  log('run.started', { run_id: id, run_as: REC.run_as });
+  // 1 read
+  let t0 = performance.now(); setStep(0, 'run1', 'reading p201a.csv');
+  log('step.started', { step: 'read' });
+  if (SCN === 'retry') { await sleep(900);
+    setStep(0, 'run1', '<span class="r">attempt 1: historian timeout after 30 s · retrying in 2 s (1 of 3)</span>');
+    log('step.retry', { step: 'read', attempt: 1, error: 'historian.timeout', backoff_s: 2 }); await sleep(1400); }
+  else await sleep(500);
+  let rows = ROWS;
+  if (SCN === 'gap') rows = ROWS.filter(r => !(r.time >= '04:20' && r.time <= '04:44'));
+  const inputText = SCN === 'gap' ? CSV.split('\n').filter(l => !(l.slice(0, 5) >= '04:20' && l.slice(0, 5) <= '04:44')).join('\n') : CSV;
+  REC.inputs_sha256 = await sha(inputText); REC.rows = rows.length;
+  setStep(0, 'ok', `${rows.length} rows · sha256 ${REC.inputs_sha256.slice(0, 12)}…${SCN === 'retry' ? ' · ok on attempt 2' : ''}`, ((performance.now() - t0) / 1000).toFixed(1) + 's');
+  log('step.done', { step: 'read', rows: rows.length, attempts: SCN === 'retry' ? 2 : 1 }); renderRecord('running');
+  // 2 validate
+  t0 = performance.now(); setStep(1, 'run1', 'checking columns, order and gaps'); log('step.started', { step: 'validate' }); await sleep(450);
+  const gaps = []; for (let i = 1; i < rows.length; i++) { const m = s => +s.slice(0, 2) * 60 + +s.slice(3);
+    if (m(rows[i].time) - m(rows[i - 1].time) > 1) gaps.push([rows[i - 1].time, rows[i].time]); }
+  const baseRows = rows.filter(r => r.time <= '04:59').length;
+  if (gaps.length) {
+    const g = gaps[0];
+    setStep(1, 'fail', `<span class="e">No rows from ${g[0].slice(0,3)}${String(+g[0].slice(3)+1).padStart(2,'0')} to ${g[1].slice(0,3)}${String(+g[1].slice(3)-1).padStart(2,'0')}.</span> The rate model needs a continuous baseline, and the gap leaves ${baseRows} of 60 minutes with a split in the middle.<br><b style="color:var(--tx)">Next:</b> re-export 04:00 to 06:00 from the historian, or set the baseline to 04:45-04:59 and accept a weaker model.`, ((performance.now() - t0) / 1000).toFixed(1) + 's');
+    for (let i = 2; i < STEPS.length; i++) setStep(i, '', 'skipped: input failed validation');
+    log('step.failed', { step: 'validate', error: 'input.gap', from: g[0], to: g[1], next: 're-export or narrow baseline' });
+    REC.status = 'failed'; REC.finished = new Date().toISOString(); renderRecord('failed');
+    $('#ans').style.display = 'block';
+    $('#ans').innerHTML = `<p><span class="k">Answer:</span> I couldn't run the pump check. The export is missing 25 minutes (04:20 to 04:44), and the method needs a clean baseline to tell a flow change from a machine change. Can you re-export 04:00 to 06:00?</p>`;
+    $('#dl').style.display = 'inline-block'; $('#go').disabled = false; return; }
+  setStep(1, 'ok', `4 columns typed · ${rows.length} rows · no gaps · baseline ${baseRows} rows`, ((performance.now() - t0) / 1000).toFixed(1) + 's');
+  log('step.done', { step: 'validate', baseline_rows: baseRows });
+  // 3 fit + 4 drift
+  t0 = performance.now(); setStep(2, 'run1', 'OLS on 04:00 to 04:59'); log('step.started', { step: 'fit' }); await sleep(600);
+  RES = runMethod(rows);
+  setStep(2, 'ok', `vibration = ${RES.model.a.toFixed(3)} + ${RES.model.b.toFixed(4)} × flow · residual sd ${RES.model.sd.toFixed(3)} mm/s`, ((performance.now() - t0) / 1000).toFixed(1) + 's');
+  log('step.done', { step: 'fit', a: +RES.model.a.toFixed(4), b: +RES.model.b.toFixed(5), sd: +RES.model.sd.toFixed(4) });
+  t0 = performance.now(); setStep(3, 'run1', 'z-scores and CUSUM (k 0.5, h 5)'); log('step.started', { step: 'drift' }); await sleep(600);
+  setStep(3, 'ok', `drift test tripped at <b style="color:var(--tx)">${RES.trip}</b> · z max ${f2(RES.zmax)} at ${RES.zmaxTime} · flow change at 04:40 absorbed by the model`, ((performance.now() - t0) / 1000).toFixed(1) + 's');
+  log('step.done', { step: 'drift', trip_time: RES.trip, z_max: +RES.zmax.toFixed(2) });
+  drawChart();
+  // 5 advise
+  t0 = performance.now(); setStep(4, 'run1', 'writing the answer in the run\'s own numbers'); await sleep(500);
+  setStep(4, 'ok', 'advisory: engineer review before release', ((performance.now() - t0) / 1000).toFixed(1) + 's'); log('step.done', { step: 'advise' });
+  $('#ans').style.display = 'block';
+  $('#ans').innerHTML = `<p><span class="k">Inputs:</span> historian export 04:00 to 06:00, P-201A (${rows.length} rows)</p>
+   <p><span class="k">Method:</span> charge-pump-check v3, published by process engineering</p>
+   <p><span class="k">Computed vs assumed:</span> rate model, residuals, drift test. Assumed: nothing</p>
+   <p><span class="k">Advisory:</span> engineer review before the work order is released</p>
+   <div class="st">Status elevated, likely bearing wear, not flow. The flow rise at 04:40 is explained by the rate model. Residuals climb from 05:10, the drift test trips at ${RES.trip}, and z reaches ${f2(RES.zmax)} by ${RES.zmaxTime}. A work order is drafted and waiting for an engineer.</div>`;
+  // 6 wo
+  setStep(5, 'wait', 'drafted · waiting for approve:work_order', '');
+  log('approval.requested', { step: 'wo', permission: 'approve:work_order' });
+  REC.status = 'waiting_for_approval'; REC.result = { status: RES.status, trip_time: RES.trip, z_max: +RES.zmax.toFixed(2) };
+  renderRecord(); renderApproval(); $('#dl').style.display = 'inline-block'; $('#go').disabled = false;
+}
+function renderApproval() {
+  if (!REC || REC.status !== 'waiting_for_approval') { if (!REC || REC.status !== 'released') $('#appr').style.display = 'none'; return; }
+  $('#appr').style.display = 'flex'; const can = ROLE === 'eng';
+  $('#apprBtn').disabled = !can;
+  $('#apprWhy').textContent = can ? 'You hold approve:work_order.' : 'Shift lead can view, not release. Switch Run as to process engineer.';
+}
+$('#apprBtn').onclick = () => {
+  REC.approval = { by: 'process engineer', at: new Date().toISOString() }; REC.status = 'released'; REC.finished = new Date().toISOString();
+  log('approval.granted', { step: 'wo', by: 'process engineer' }); log('run.finished', { status: 'released' });
+  setStep(5, 'ok', 'released by process engineer', ''); $('#appr').style.display = 'none'; renderRecord();
+};
+function renderRecord(st) {
+  if (!REC) return; const s = st || REC.status; const eng = ROLE === 'eng';
+  $('#rec').innerHTML = `<dt>Status</dt><dd>${s}</dd><dt>Run as</dt><dd>${eng ? 'process engineer' : 'shift lead'}</dd>
+   <dt>Method</dt><dd class="mono">charge-pump-check v3</dd><dt>Inputs sha256</dt><dd class="mono">${REC.inputs_sha256 ? REC.inputs_sha256.slice(0, 24) + '…' : '…'}</dd>
+   <dt>Rows</dt><dd>${REC.rows || '…'}</dd><dt>Result</dt><dd>${REC.result ? `${REC.result.status}, trip ${REC.result.trip_time}` : '…'}</dd>
+   <dt>Cost centre</dt><dd>${eng ? 'CC-4410 · Unit 2 rotating equipment' : '<span class="hidden">hidden: not cleared</span>'}</dd>
+   <dt>Approver</dt><dd>${REC.approval ? REC.approval.by + ' · ' + REC.approval.at.slice(11, 19) : '<span class="hidden">none yet</span>'}</dd>`;
+}
+$('#dl').onclick = () => { const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(REC, null, 2)], { type: 'application/json' })); a.download = REC.run_id + '.json'; a.click(); };
+$('#go').onclick = go;
+
+function drawChart() {
+  const P = RES.points, W = 1200, H = 330, L = 50, R = 20, T = 18, B = 34, h1 = 190;
+  const x = i => L + (W - L - R) * i / (P.length - 1);
+  const vs = P.flatMap(p => [p.vib, p.pred]).concat([RES.naiveLimit]); const lo = Math.min(...vs) - .05, hi = Math.max(...vs) + .05;
+  const y = v => T + h1 * (1 - (v - lo) / (hi - lo));
+  const cmax = Math.max(...P.map(p => p.cusum), RES.h * 1.4), y2 = v => T + h1 + 30 + 70 * (1 - v / cmax);
+  const path = (f, yy) => P.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${yy(f(p)).toFixed(1)}`).join('');
+  const it = t => P.findIndex(p => p.time === t);
+  let s = '';
+  for (const t of ['04:00', '04:30', '05:00', '05:30', '06:00']) { const i = it(t); s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="#1d1d24"/><text x="${x(i)}" y="${H - 12}" text-anchor="middle">${t}</text>`; }
+  s += `<rect x="${L}" y="${T}" width="${x(it('04:59')) - L}" height="${h1}" fill="#5fbeb6" opacity=".05"/><text x="${L + 8}" y="${T + 14}">baseline window</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(RES.naiveLimit)}" y2="${y(RES.naiveLimit)}" stroke="#e46a6a" stroke-dasharray="5 5" opacity=".7"/><text x="${W - R}" y="${y(RES.naiveLimit) - 6}" text-anchor="end" style="fill:#e46a6a">raw alarm limit</text>`;
+  s += `<path d="${path(p => p.pred, y)}" fill="none" stroke="#8a8a96" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  s += `<path d="${path(p => p.vib, y)}" fill="none" stroke="#e2e2e6" stroke-width="1.6"/>`;
+  const ni = it(RES.naive); s += `<circle cx="${x(ni)}" cy="${y(P[ni].vib)}" r="6" fill="none" stroke="#e46a6a" stroke-width="2"/><text x="${x(ni) + 10}" y="${y(P[ni].vib) + 26}" style="fill:#e46a6a">${RES.naive} raw alarm: flow went up</text>`;
+  const ti = it(RES.trip); s += `<line x1="${x(ti)}" x2="${x(ti)}" y1="${T}" y2="${H - B}" stroke="#5fbeb6" stroke-width="1.5"/><text x="${x(ti) + 8}" y="${T + 14}" style="fill:#5fbeb6">${RES.trip} drift test trips</text>`;
+  s += `<text x="${L - 8}" y="${y(hi - .05)}" text-anchor="end">mm/s</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y2(RES.h)}" y2="${y2(RES.h)}" stroke="#5fbeb6" stroke-dasharray="4 4" opacity=".6"/><text x="${L - 8}" y="${y2(RES.h) + 4}" text-anchor="end">h=5</text>`;
+  s += `<path d="${path(p => Math.min(p.cusum, cmax), y2)}" fill="none" stroke="#5fbeb6" stroke-width="1.8"/><text x="${L + 8}" y="${T + h1 + 44}">CUSUM on residual z</text>`;
+  s += `<text x="${W - R}" y="${T + h1 - 6}" text-anchor="end">— vibration   - - model from flow</text>`;
+  $('#ch').innerHTML = s;
+}
+fetch('p201a.csv').then(r => r.text()).then(t => { CSV = t.trim(); ROWS = parseCsv(CSV); RES = runMethod(ROWS);
+  $('#baNaive').textContent = 'Fires at ' + RES.naive; $('#baTrip').textContent = 'Trips at ' + RES.trip; drawChart(); });
+</script>
+</body></html>
