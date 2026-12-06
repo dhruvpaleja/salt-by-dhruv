@@ -64,7 +64,7 @@ function Nav() {
   }, []);
   return (
     <motion.header initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease }}
-      className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${scrolled ? "border-white/[.07] bg-bg/80 backdrop-blur-xl" : "border-transparent"}`}>
+      className={`fixed inset-x-0 top-7 z-50 border-b transition-colors duration-300 ${scrolled ? "border-white/[.07] bg-bg/80 backdrop-blur-xl" : "border-transparent"}`}>
       <div className="mx-auto flex h-[64px] max-w-[1240px] items-center gap-8 px-5 sm:h-[74px] sm:px-6">
         <a href="https://www.salt.ai" aria-label="Salt"><img src="logo.png" alt="salt" width="118" height="34" className="h-[30px] w-auto sm:h-[34px]" /></a>
         <nav className="hidden items-center gap-7 text-[14px] text-mu lg:flex">
@@ -522,10 +522,19 @@ function Me() {
   );
 }
 
+function ConceptStrip() {
+  return (
+    <div className="fixed inset-x-0 top-0 z-[60] flex h-7 items-center justify-center gap-1.5 border-b border-white/10 bg-[#0b0b0c] px-3 text-center text-[12px] leading-none text-white/80" style={{ fontFamily: "system-ui, sans-serif" }}>
+      <span>Concept by <a href="https://dhruvpaleja.vercel.app" className="text-white underline underline-offset-2">Dhruv Paleja</a> &middot; not Salt&rsquo;s official site</span>
+    </div>
+  );
+}
+
 export default function App() {
   useSmoothScroll();
   return (
     <>
+      <ConceptStrip />
       <Nav />
       <main>
         <Hero />
