@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Salt's own webfonts (served by their Framer site, CORS open) */
+@font-face { font-family: "Aeonik Pro"; src: url(https://framerusercontent.com/assets/A79BoORezcQmTPEVMjrZGxfhQi4.woff) format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Aeonik Pro"; src: url(https://framerusercontent.com/assets/fxzOxLYhaCUiT9XcL0ryVSf3W2A.woff) format("woff"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Aeonik Pro"; src: url(https://framerusercontent.com/assets/LBXTcLW8cOkunNQ5ckzD8rztYHI.woff) format("woff"); font-weight: 700; font-display: swap; }
+
+@theme {
+  --color-bg: #09090b;
+  --color-p1: #111113;
+  --color-p2: #141417;
+  --color-p3: #1a1a20;
+  --color-ln: #26262e;
+  --color-ln2: #30303b;
+  --color-tx: #e2e2e6;
+  --color-mu: #9999a8;
+  --color-mu2: #8a8a96;
+  --color-ac: #5fbeb6;
+  --color-warn: #e7b25c;
+  --color-bad: #e46a6a;
+  --font-sans: "Aeonik Pro", Inter, system-ui, sans-serif;
+  --font-serif: "Kaisei Decol", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-salt: 4px;
+}
+
+html { background: var(--color-bg); }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+body { font-family: var(--font-sans); color: var(--color-tx); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+::selection { background: var(--color-ac); color: #061413; }
+:focus-visible { outline: 2px solid var(--color-ac); outline-offset: 3px; }
+
+.grain { background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1.2px); background-size: 3px 3px; }
+.glow { background: radial-gradient(closest-side, rgba(95,190,182,.16), transparent); }
+
+@keyframes ticker { to { transform: translateX(-50%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes blink { 50% { opacity: .25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
